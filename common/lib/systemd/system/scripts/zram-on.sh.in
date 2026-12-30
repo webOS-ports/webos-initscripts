@@ -72,12 +72,14 @@ if [ -d $ZRAM_PATH ]; then
         fi
 
         # get total free
-        # Pages in the Normal and HighMem zones: "managed" where the kernel prints it, "present" where it
+        # Pages in all zones: which ones hold the RAM depends on the architecture and the kernel. arm64 before
+        # 4.16 has it all in "DMA" when it lies below 4 GB, and counting only Normal and HighMem gave 0 there.
+        # "managed" where the kernel prints it, "present" where it
         # does not. The loop that stood here waited for a "managed" line and never ended on a 3.4 kernel,
         # which prints none: zram-on.sh spun for ever, the disk size was never set and swap never came on.
         TOTAL_FREE=`awk '/^Node/ { zone = $4; next }
-                         (zone == "Normal" || zone == "HighMem") && $1 == "present" { present[zone] = $2 }
-                         (zone == "Normal" || zone == "HighMem") && $1 == "managed" { managed[zone] = $2 }
+                         $1 == "present" { present[zone] = $2 }
+                         $1 == "managed" { managed[zone] = $2 }
                          END { for (z in present) total += (z in managed) ? managed[z] : present[z]; print total + 0 }' /proc/zoneinfo`
         TOTAL_FREE=$(($TOTAL_FREE*$PAGE_SIZE/1024/1024))
 
